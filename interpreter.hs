@@ -1,5 +1,8 @@
 {-# OPTIONS_GHC -Wall #-}
 
+import Data.List (sort, group, maximumBy)
+import Data.Ord (comparing)
+
 -- Syntax
 
 newtype Loc = Loc Integer
@@ -25,7 +28,7 @@ data LExp = LEmpty | LLoc ListLoc | LVal ListVal | LAppend LExp AExp
 data Com
   = CSkip | CAssignNum Loc AExp | CAssignList ListLoc LExp | CSeq Com Com
   | CIf BExp Com Com | CWhile BExp Com
-  | CUniform AExp AExp AExp | CChoose AExp LExp
+  | CUniform Loc AExp AExp | CChoose Loc LExp
   deriving (Eq, Show)
 
 infixr 1 `CSeq`
@@ -49,6 +52,19 @@ evalAExp (sn, _) (ALoc loc) = sn loc
 evalAExp s (APlus a b) = evalAExp s a + evalAExp s b
 evalAExp s (ASub a b) = evalAExp s a - evalAExp s b
 evalAExp s (AMult a b) = evalAExp s a * evalAExp s b
+evalAExp s (ADiv a b) = evalAExp s a `div` evalAExp s b
+evalAExp s (AListLength lst) = toInteger (length (evalLExp s lst))
+evalAExp s (AListElem lst a) = (evalLExp s lst) !! fromInteger (evalAExp s a)
+evalAExp s (AListMean lst) =
+  let ns = evalLExp s lst
+  in sum ns `div` toInteger (length ns)
+evalAExp s (AListMedian lst) =
+  let ns = sort (evalLExp s lst); k = length ns
+  in if odd k then ns !! (k `div` 2)
+    else (ns !! (k `div` 2 - 1) + ns !! (k `div` 2)) `div` 2
+evalAExp s (AListMode lst) =
+  let groups = group (sort (evalLExp s lst))
+  in head (maximumBy (comparing length) (reverse groups))
 
 evalBExp :: State -> BExp -> Bool
 evalBExp _ (BTrue) = True
@@ -72,6 +88,8 @@ execCom (CAssignList loc val) s = updateStateList s loc (evalLExp s val)
 execCom (CSeq c1 c2) s = execCom c2 (execCom c1 s)
 execCom (CIf b c1 c2) s = if (evalBExp s b) then (execCom c1 s) else (execCom c2 s)
 execCom (CWhile b c) s = if (evalBExp s b) then (execCom (CWhile b c) (execCom c s)) else s
+execCom (CUniform loc a b) s = undefined
+execCom (CChoose loc lst) s = undefined
 
 -- Examples
 
