@@ -143,7 +143,8 @@ exampleCom =
         (x .:=. ALoc y)
         CSkip
 
--- factorial function
+
+-- FACTORIAL FUNCTION
 exampleProgram1 :: Com
 exampleProgram1 =
   CAssignNum (Loc 0) (ANum 5) `CSeq`
@@ -157,7 +158,8 @@ exampleProgram1 =
 -- (fst (execCom exampleProgram2 s0)) (Loc 1)
 -- > 120
 
--- factorial function but keeping track of calculations in a list
+
+-- FACTORIAL FUNCTION but keeping track of calculations in a list
 exampleProgram2 :: Com
 exampleProgram2 =
   CAssignList (ListLoc 1) (LEmpty) `CSeq`
@@ -173,7 +175,8 @@ exampleProgram2 =
 -- (snd (execCom exampleProgram2 s0)) (ListLoc 1)
 -- > [5,20,60,120,120]
 
--- random number generator
+
+-- RANDOM NUMBER GENERATOR
 exampleProgram3 :: Com
 exampleProgram3 = CUniform (Loc 0) (ANum 0) (ANum 1000)
 
@@ -181,15 +184,16 @@ exampleProgram3 = CUniform (Loc 0) (ANum 0) (ANum 1000)
 -- map (\seed -> (fst (runSeed seed exampleProgram3)) (Loc 0)) [1..10]
 -- > [501,63,809,29,715,600,195,862,683,942]
 
--- random number generator (list)
+
+-- RANDOM NUMBER GENERATOR (list)
 exampleProgram4 :: Com
 exampleProgram4 =
-  CAssignList (ListLoc 1) (LEmpty) `CSeq`
+  CAssignList (ListLoc 0) (LEmpty) `CSeq`
   CAssignNum (Loc 0) (ANum 10) `CSeq`
   CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
     CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
     CUniform (Loc 1) (ANum 0) (ANum 1000) `CSeq`
-    CAssignList (ListLoc 1) (LAppend (LLoc (ListLoc 1)) (ALoc (Loc 1)))
+    CAssignList (ListLoc 0) (LAppend (LLoc (ListLoc 0)) (ALoc (Loc 1)))
   )
 
 -- generate a list of 10 random numbers (not changing the seed):
