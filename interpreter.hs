@@ -52,17 +52,17 @@ evalAExp (sn, _) (ALoc loc) = sn loc
 evalAExp s (APlus a b) = evalAExp s a + evalAExp s b
 evalAExp s (ASub a b) = evalAExp s a - evalAExp s b
 evalAExp s (AMult a b) = evalAExp s a * evalAExp s b
-evalAExp s (ADiv a b) = evalAExp s a `div` evalAExp s b
-evalAExp s (AListLength lst) = toInteger (length (evalLExp s lst))
-evalAExp s (AListElem lst a) = (evalLExp s lst) !! fromInteger (evalAExp s a)
-evalAExp s (AListMean lst) =
+evalAExp s (ADiv a b) = evalAExp s a `div` evalAExp s b -- (DIV)
+evalAExp s (AListLength lst) = toInteger (length (evalLExp s lst)) -- (LEN)
+evalAExp s (AListElem lst a) = (evalLExp s lst) !! fromInteger (evalAExp s a) -- (IDX)
+evalAExp s (AListMean lst) = -- (MEAN)
   let ns = evalLExp s lst
   in sum ns `div` toInteger (length ns)
-evalAExp s (AListMedian lst) =
+evalAExp s (AListMedian lst) = -- (MEDIAN)
   let ns = sort (evalLExp s lst); k = length ns
   in if odd k then ns !! (k `div` 2)
     else (ns !! (k `div` 2 - 1) + ns !! (k `div` 2)) `div` 2
-evalAExp s (AListMode lst) =
+evalAExp s (AListMode lst) = -- (MODE)
   let groups = group (sort (evalLExp s lst))
   in head (maximumBy (comparing length) (reverse groups))
 
@@ -77,19 +77,19 @@ evalBExp s (BOr a b) = evalBExp s a || evalBExp s b
 
 evalLExp :: State -> LExp -> ListVal
 evalLExp _ (LEmpty) = []
-evalLExp (_, sl) (LLoc loc) = sl loc
+evalLExp (_, sl) (LLoc loc) = sl loc -- (LVAR)
 evalLExp _ (LVal lst) = lst
-evalLExp s (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val]
+evalLExp s (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val] -- (APPEND)
 
 execCom :: Com -> State -> State
 execCom (CSkip) s = s
 execCom (CAssignNum loc val) s = updateStateNum s loc (evalAExp s val)
-execCom (CAssignList loc val) s = updateStateList s loc (evalLExp s val)
+execCom (CAssignList loc val) s = updateStateList s loc (evalLExp s val) -- (LASSIGN)
 execCom (CSeq c1 c2) s = execCom c2 (execCom c1 s)
 execCom (CIf b c1 c2) s = if (evalBExp s b) then (execCom c1 s) else (execCom c2 s)
 execCom (CWhile b c) s = if (evalBExp s b) then (execCom (CWhile b c) (execCom c s)) else s
-execCom (CUniform loc a b) s = undefined
-execCom (CChoose loc lst) s = undefined
+execCom (CUniform loc a b) s = undefined -- (UNIFORM)
+execCom (CChoose loc lst) s = undefined -- (CHOOSE)
 
 -- Examples
 
