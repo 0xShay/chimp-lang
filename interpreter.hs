@@ -1,7 +1,8 @@
 {-# OPTIONS_GHC -Wall #-}
 
-import Data.List (sort, group, maximumBy)
+import Data.List (group, maximumBy, sort)
 import Data.Ord (comparing)
+import System.Random (StdGen, mkStdGen, newStdGen, randomR)
 
 -- Syntax
 
@@ -67,7 +68,10 @@ evalAExp s        (AListMedian lst) = -- (MEDIAN)
 
 evalAExp s        (AListMode lst)   = -- (MODE)
   let groups = group (sort (evalLExp s lst))
-  in head (maximumBy (comparing length) (reverse groups))
+      result = case maximumBy (comparing length) (reverse groups) of
+        (m:_) -> m
+        [] -> error "mode: empty list"
+  in if null groups then error "mode: empty list" else result
 
 evalBExp :: State -> BExp -> Bool
 evalBExp _ (BTrue)    = True
@@ -84,15 +88,38 @@ evalLExp (_, sl)  (LLoc loc)        = sl loc -- (LVAR)
 evalLExp _        (LVal lst)        = lst
 evalLExp s        (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val] -- (APPEND)
 
-execCom :: Com -> State -> State
-execCom (CSkip)               s = s
-execCom (CAssignNum loc val)  s = updateStateNum s loc (evalAExp s val)
-execCom (CAssignList loc val) s = updateStateList s loc (evalLExp s val) -- (LASSIGN)
-execCom (CSeq c1 c2)          s = execCom c2 (execCom c1 s)
-execCom (CIf b c1 c2)         s = if (evalBExp s b) then (execCom c1 s) else (execCom c2 s)
-execCom (CWhile b c)          s = if (evalBExp s b) then (execCom (CWhile b c) (execCom c s)) else s
-execCom (CUniform loc a b)    s = undefined -- (UNIFORM)
-execCom (CChoose loc lst)     s = undefined -- (CHOOSE)
+execCom :: Com -> (State, StdGen) -> (State, StdGen)
+execCom (CSkip)               (s, g)    = (s, g)
+execCom (CAssignNum loc val)  (s, g)    = (updateStateNum s loc (evalAExp s val), g)
+execCom (CAssignList loc val) (s, g)    = (updateStateList s loc (evalLExp s val) , g) -- (LASSIGN)
+execCom (CSeq c1 c2)          (s, g)    = execCom c2 (execCom c1 (s, g))
+execCom (CIf b c1 c2)         (s, g)    = if (evalBExp s b) then (execCom c1 (s, g)) else (execCom c2 (s, g))
+execCom (CWhile b c)          (s, g)    = if (evalBExp s b) then (execCom (CWhile b c) (execCom c (s, g))) else (s, g)
+
+execCom (CUniform loc a1 a2)  (s, g)    = -- (UNIFORM)
+  let n1 = evalAExp s a1
+      n2 = evalAExp s a2
+      (n, g') | n1 <= n2  = randomR (n1, n2) g
+              | otherwise = error "uniform: empty range"
+  in (updateStateNum s loc n, g')
+
+execCom (CChoose loc lst)     (s, g)    = -- (CHOOSE)
+  let ns = evalLExp s lst
+      (i, g') | null ns   = error "choose: empty list"
+              | otherwise = randomR (0, length ns - 1) g
+  in (updateStateNum s loc (ns !! i), g')
+
+-- Helpers
+
+-- reproducible: same seed, same result
+runSeed :: Int -> Com -> State
+runSeed seed c = fst (execCom c (s0, mkStdGen seed))
+
+-- fresh randomness each time
+runIO :: Com -> IO State
+runIO c = do
+  g <- newStdGen
+  return (fst (execCom c (s0, g)))
 
 -- Examples
 
@@ -127,7 +154,8 @@ exampleProgram1 =
   ) `CSeq`
   CAssignNum (Loc 0) (ALoc (Loc 1))
 
--- (fst (execCom exampleProgram2 s0)) (Loc 1) -> 120
+-- (fst (execCom exampleProgram2 s0)) (Loc 1)
+-- > 120
 
 -- factorial function but keeping track of calculations in a list
 exampleProgram2 :: Com
@@ -142,4 +170,28 @@ exampleProgram2 =
   ) `CSeq`
   CAssignNum (Loc 0) (ALoc (Loc 1))
 
--- (snd (execCom exampleProgram2 s0)) (ListLoc 1) -> [5,20,60,120,120]
+-- (snd (execCom exampleProgram2 s0)) (ListLoc 1)
+-- > [5,20,60,120,120]
+
+-- random number generator
+exampleProgram3 :: Com
+exampleProgram3 = CUniform (Loc 0) (ANum 0) (ANum 1000)
+
+-- generate 10 random numbers (by changing the seed each time):
+-- map (\seed -> (fst (runSeed seed exampleProgram3)) (Loc 0)) [1..10]
+-- > [501,63,809,29,715,600,195,862,683,942]
+
+-- random number generator (list)
+exampleProgram4 :: Com
+exampleProgram4 =
+  CAssignList (ListLoc 1) (LEmpty) `CSeq`
+  CAssignNum (Loc 0) (ANum 10) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
+    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
+    CUniform (Loc 1) (ANum 0) (ANum 1000) `CSeq`
+    CAssignList (ListLoc 1) (LAppend (LLoc (ListLoc 1)) (ALoc (Loc 1)))
+  )
+
+-- generate a list of 10 random numbers (not changing the seed):
+-- (snd (runSeed 1 exampleProgram4)) (ListLoc 0)
+-- > [501,411,994,364,35,727,7,427,764,570]
