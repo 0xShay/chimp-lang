@@ -47,49 +47,52 @@ updateStateList :: State -> ListLoc -> ListVal -> State
 updateStateList (sn, sl) l n = (sn, \l' -> if l == l' then n else sl l')
 
 evalAExp :: State -> AExp -> Number
-evalAExp _ (ANum n) = n
-evalAExp (sn, _) (ALoc loc) = sn loc
-evalAExp s (APlus a b) = evalAExp s a + evalAExp s b
-evalAExp s (ASub a b) = evalAExp s a - evalAExp s b
-evalAExp s (AMult a b) = evalAExp s a * evalAExp s b
-evalAExp s (ADiv a b) = evalAExp s a `div` evalAExp s b -- (DIV)
-evalAExp s (AListLength lst) = toInteger (length (evalLExp s lst)) -- (LEN)
-evalAExp s (AListElem lst a) = (evalLExp s lst) !! fromInteger (evalAExp s a) -- (IDX)
-evalAExp s (AListMean lst) = -- (MEAN)
+evalAExp _        (ANum n)          = n
+evalAExp (sn, _)  (ALoc loc)        = sn loc
+evalAExp s        (APlus a b)       = evalAExp s a + evalAExp s b
+evalAExp s        (ASub a b)        = evalAExp s a - evalAExp s b
+evalAExp s        (AMult a b)       = evalAExp s a * evalAExp s b
+evalAExp s        (ADiv a b)        = evalAExp s a `div` evalAExp s b -- (DIV)
+evalAExp s        (AListLength lst) = toInteger (length (evalLExp s lst)) -- (LEN)
+evalAExp s        (AListElem lst a) = (evalLExp s lst) !! fromInteger (evalAExp s a) -- (IDX)
+
+evalAExp s        (AListMean lst)   = -- (MEAN)
   let ns = evalLExp s lst
   in sum ns `div` toInteger (length ns)
-evalAExp s (AListMedian lst) = -- (MEDIAN)
+
+evalAExp s        (AListMedian lst) = -- (MEDIAN)
   let ns = sort (evalLExp s lst); k = length ns
   in if odd k then ns !! (k `div` 2)
     else (ns !! (k `div` 2 - 1) + ns !! (k `div` 2)) `div` 2
-evalAExp s (AListMode lst) = -- (MODE)
+
+evalAExp s        (AListMode lst)   = -- (MODE)
   let groups = group (sort (evalLExp s lst))
   in head (maximumBy (comparing length) (reverse groups))
 
 evalBExp :: State -> BExp -> Bool
-evalBExp _ (BTrue) = True
-evalBExp _ (BFalse) = False
-evalBExp s (BEq a b) = evalAExp s a == evalAExp s b
+evalBExp _ (BTrue)    = True
+evalBExp _ (BFalse)   = False
+evalBExp s (BEq a b)  = evalAExp s a == evalAExp s b
 evalBExp s (BLeq a b) = evalAExp s a <= evalAExp s b
-evalBExp s (BNot a) = not (evalBExp s a)
+evalBExp s (BNot a)   = not (evalBExp s a)
 evalBExp s (BAnd a b) = evalBExp s a && evalBExp s b
-evalBExp s (BOr a b) = evalBExp s a || evalBExp s b
+evalBExp s (BOr a b)  = evalBExp s a || evalBExp s b
 
 evalLExp :: State -> LExp -> ListVal
-evalLExp _ (LEmpty) = []
-evalLExp (_, sl) (LLoc loc) = sl loc -- (LVAR)
-evalLExp _ (LVal lst) = lst
-evalLExp s (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val] -- (APPEND)
+evalLExp _        (LEmpty)          = []
+evalLExp (_, sl)  (LLoc loc)        = sl loc -- (LVAR)
+evalLExp _        (LVal lst)        = lst
+evalLExp s        (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val] -- (APPEND)
 
 execCom :: Com -> State -> State
-execCom (CSkip) s = s
-execCom (CAssignNum loc val) s = updateStateNum s loc (evalAExp s val)
+execCom (CSkip)               s = s
+execCom (CAssignNum loc val)  s = updateStateNum s loc (evalAExp s val)
 execCom (CAssignList loc val) s = updateStateList s loc (evalLExp s val) -- (LASSIGN)
-execCom (CSeq c1 c2) s = execCom c2 (execCom c1 s)
-execCom (CIf b c1 c2) s = if (evalBExp s b) then (execCom c1 s) else (execCom c2 s)
-execCom (CWhile b c) s = if (evalBExp s b) then (execCom (CWhile b c) (execCom c s)) else s
-execCom (CUniform loc a b) s = undefined -- (UNIFORM)
-execCom (CChoose loc lst) s = undefined -- (CHOOSE)
+execCom (CSeq c1 c2)          s = execCom c2 (execCom c1 s)
+execCom (CIf b c1 c2)         s = if (evalBExp s b) then (execCom c1 s) else (execCom c2 s)
+execCom (CWhile b c)          s = if (evalBExp s b) then (execCom (CWhile b c) (execCom c s)) else s
+execCom (CUniform loc a b)    s = undefined -- (UNIFORM)
+execCom (CChoose loc lst)     s = undefined -- (CHOOSE)
 
 -- Examples
 
