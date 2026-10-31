@@ -34,9 +34,8 @@ infixr 1 `CSeq`
 
 type State = (Loc -> Number, ListLoc -> ListVal)
 
-initialState :: State
-initialState = (\_ -> 0, \_ -> [])
-s0 = initialState
+s0 :: State
+s0 = (\_ -> 0, \_ -> [])
 
 updateStateNum :: State -> Loc -> Number -> State
 updateStateNum (sn, sl) l n = (\l' -> if l == l' then n else sn l', sl)
@@ -45,15 +44,15 @@ updateStateList :: State -> ListLoc -> ListVal -> State
 updateStateList (sn, sl) l n = (sn, \l' -> if l == l' then n else sl l')
 
 evalAExp :: State -> AExp -> Number
-evalAExp s (ANum n) = n
-evalAExp (sn, sl) (ALoc loc) = sn loc
+evalAExp _ (ANum n) = n
+evalAExp (sn, _) (ALoc loc) = sn loc
 evalAExp s (APlus a b) = evalAExp s a + evalAExp s b
 evalAExp s (ASub a b) = evalAExp s a - evalAExp s b
 evalAExp s (AMult a b) = evalAExp s a * evalAExp s b
 
 evalBExp :: State -> BExp -> Bool
-evalBExp s (BTrue) = True
-evalBExp s (BFalse) = False
+evalBExp _ (BTrue) = True
+evalBExp _ (BFalse) = False
 evalBExp s (BEq a b) = evalAExp s a == evalAExp s b
 evalBExp s (BLeq a b) = evalAExp s a <= evalAExp s b
 evalBExp s (BNot a) = not (evalBExp s a)
@@ -61,9 +60,9 @@ evalBExp s (BAnd a b) = evalBExp s a && evalBExp s b
 evalBExp s (BOr a b) = evalBExp s a || evalBExp s b
 
 evalLExp :: State -> LExp -> ListVal
-evalLExp s (LEmpty) = []
-evalLExp (sn, sl) (LLoc loc) = sl loc
-evalLExp s (LVal lst) = lst
+evalLExp _ (LEmpty) = []
+evalLExp (_, sl) (LLoc loc) = sl loc
+evalLExp _ (LVal lst) = lst
 evalLExp s (LAppend lst val) = (evalLExp s lst) ++ [evalAExp s val]
 
 execCom :: Com -> State -> State
