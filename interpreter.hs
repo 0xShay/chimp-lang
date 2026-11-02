@@ -30,6 +30,7 @@ data Com
   = CSkip | CAssignNum Loc AExp | CAssignList ListLoc LExp | CSeq Com Com
   | CIf BExp Com Com | CWhile BExp Com
   | CUniform Loc AExp AExp | CChoose Loc LExp
+  | CFor Loc LExp Com
   deriving (Eq, Show)
 
 infixr 1 `CSeq`
@@ -108,6 +109,16 @@ execCom (CChoose loc lst)     (s, g)    = -- (CHOOSE)
       (i, g') | null ns   = error "choose: empty list"
               | otherwise = randomR (0, length ns - 1) g
   in (updateStateNum s loc (ns !! i), g')
+
+-- The list is evaluated once up front (FOR-EVAL), so changes the body makes to
+-- the list don't affect iteration. Each element is then assigned to the loop
+-- variable and the body run (FOR-STEP), until the list is exhausted (FOR-EMPTY).
+-- The StdGen is threaded through every iteration.
+execCom (CFor loc lst c)      (s, g)    =
+  let go []     st = st -- (FOR-EMPTY)
+      go (n:ns) (st, gen) = -- (FOR-STEP)
+        go ns (execCom c (updateStateNum st loc n, gen)) -- recursively exec c for the rest of the list on a state where we put n in loc and exec c on it
+  in go (evalLExp s lst) (s, g) -- evaluate the list expression before passing it in
 
 -- Helpers
 
@@ -199,3 +210,24 @@ exampleProgram4 =
 -- generate a list of 10 random numbers (not changing the seed):
 -- (snd (runSeed 1 exampleProgram4)) (ListLoc 0)
 -- > [501,411,994,364,35,727,7,427,764,570]
+
+
+-- SUM OF A RANDOMLY GENERATED LIST (uses for loop)
+exampleProgram5 :: Com
+exampleProgram5 =
+  -- list generation
+  CAssignList (ListLoc 0) (LEmpty) `CSeq`
+  CAssignNum (Loc 0) (ANum 10) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
+    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
+    CUniform (Loc 1) (ANum 0) (ANum 1000) `CSeq`
+    CAssignList (ListLoc 0) (LAppend (LLoc (ListLoc 0)) (ALoc (Loc 1)))
+  ) `CSeq`
+  -- sum operation
+  CAssignNum (Loc 0) (ANum 0) `CSeq`
+  CFor (Loc 1) (LLoc (ListLoc 0)) (
+    CAssignNum (Loc 0) (APlus (ALoc (Loc 0)) (ALoc (Loc 1)))
+  )
+
+-- (fst (runSeed 1 exampleProgram5)) (Loc 0)
+-- > 31

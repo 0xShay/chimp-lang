@@ -32,7 +32,8 @@ n \in \text{Num} \qquad X \in \text{Loc} \qquad L \in \text{ListLoc}
 \text{LExp} \ni l &::= [\,] \mid L \mid [n,\dots,n] \mid l \mathbin{+\!\!+} [a] \\[4pt]
 \text{Com} \ni c &::= \text{skip} \mid X := a \mid L := l \mid c; c \\
   &\quad\ \mid \text{if } b \text{ then } c \text{ else } c \mid \text{while } b \text{ do } c \\
-  &\quad\ \mid X := \text{uniform}(a, a) \mid X := \text{choose}(l)
+  &\quad\ \mid X := \text{uniform}(a, a) \mid X := \text{choose}(l) \\
+  &\quad\ \mid \text{for } X \text{ in } l \text{ do } c
 \end{aligned}
 ```
 
@@ -49,6 +50,7 @@ n \in \text{Num} \qquad X \in \text{Loc} \qquad L \in \text{ListLoc}
 | `l ++ [a]` | Append the value of `a` to the list. |
 | `X := uniform(a1, a2)` | Assign a random integer from `a1` to `a2` inclusive, each with equal probability. An empty range is an error. |
 | `X := choose(l)` | Assign a randomly selected element of `l`, each position with equal probability. An empty list is an error. |
+| `for X in l do c` | Evaluate `l` once, then for each element in order assign it to `X` and run `c`. Changes `c` makes to the list do not affect the iteration, and `X` keeps the last element afterwards. |
 
 Probabilistic operations are commands, not expressions, so arithmetic expressions stay deterministic.
 
@@ -56,7 +58,7 @@ The formal small-step semantics are in the project report. The interpreter imple
 
 ## Running programs
 
-The abstract syntax constructors are `ANum`, `ALoc`, `APlus`, `ASub`, `AMult`, `ADiv`, `AListLength`, `AListElem`, `AListMean`, `AListMedian`, `AListMode` (arithmetic), `BTrue`, `BFalse`, `BEq`, `BLeq`, `BNot`, `BAnd`, `BOr` (boolean), `LEmpty`, `LLoc`, `LVal`, `LAppend` (lists), and `CSkip`, `CAssignNum`, `CAssignList`, `CSeq`, `CIf`, `CWhile`, `CUniform`, `CChoose` (commands). `CSeq` can be written infix: ``c1 `CSeq` c2``.
+The abstract syntax constructors are `ANum`, `ALoc`, `APlus`, `ASub`, `AMult`, `ADiv`, `AListLength`, `AListElem`, `AListMean`, `AListMedian`, `AListMode` (arithmetic), `BTrue`, `BFalse`, `BEq`, `BLeq`, `BNot`, `BAnd`, `BOr` (boolean), `LEmpty`, `LLoc`, `LVal`, `LAppend` (lists), and `CSkip`, `CAssignNum`, `CAssignList`, `CSeq`, `CIf`, `CWhile`, `CUniform`, `CChoose`, `CFor` (commands). `CSeq` can be written infix: ``c1 `CSeq` c2``.
 
 Two helpers run a command from the initial state `s0`:
 
@@ -85,6 +87,7 @@ Each `Loc`/`ListLoc` is wrapped around an integer, so `fst st (Loc 0)` reads the
 | `exampleProgram2` | Factorial of 5, also recording each intermediate product in `ListLoc 1`. |
 | `exampleProgram3` | One random number in `0..1000` in `Loc 0`. |
 | `exampleProgram4` | A list of 10 random numbers in `0..1000` in `ListLoc 0`. |
+| `exampleProgram5` | Sums a list with a `for` loop (result `31` in `Loc 0`). |
 
 ## Status
 
