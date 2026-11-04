@@ -121,14 +121,14 @@ execCom (CFor loc lst c)      (s, g)    =
   in go (evalLExp s lst) (s, g) -- evaluate the list expression before passing it in
 
 execCom (CWith a1 a2 c1 c2) (s, g) =
-  let n1 = evalAExp s a1
-      n2 = evalAExp s a2
+  let n1 = evalAExp s a1 -- (WITH-L)
+      n2 = evalAExp s a2 -- (WITH-R)
       (val, g')
         | n2 < 1    = error "with: second value must be >= 1"
         | n1 < 0    = error "with: first value must be >= 0"
         | n1 > n2   = error "with: n1 must be <= n2"
         | otherwise = randomR (1, n2) g
-      (s', g'') = if val <= n1 then execCom c1 (s, g') else execCom c2 (s, g')
+      (s', g'') = if val <= n1 then execCom c1 (s, g') else execCom c2 (s, g') -- (WITH-THEN), (WITH-ELSE)
    in (s', g'')
 
 -- Helpers
