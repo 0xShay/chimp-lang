@@ -30,7 +30,7 @@ data Com
   = CSkip | CAssignNum Loc AExp | CAssignList ListLoc LExp | CSeq Com Com
   | CIf BExp Com Com | CWhile BExp Com
   | CUniform Loc AExp AExp | CChoose Loc LExp
-  | CFor Loc LExp Com
+  | CFor Loc LExp Com | CWith AExp AExp Com Com
   deriving (Eq, Show)
 
 infixr 1 `CSeq`
@@ -120,6 +120,17 @@ execCom (CFor loc lst c)      (s, g)    =
         go ns (execCom c (updateStateNum st loc n, gen)) -- recursively exec c for the rest of the list on a state where we put n in loc and exec c on it
   in go (evalLExp s lst) (s, g) -- evaluate the list expression before passing it in
 
+execCom (CWith a1 a2 c1 c2) (s, g) =
+  let n1 = evalAExp s a1
+      n2 = evalAExp s a2
+      (val, g')
+        | n2 < 1    = error "with: second value must be >= 1"
+        | n1 < 0    = error "with: first value must be >= 0"
+        | n1 > n2   = error "with: n1 must be <= n2"
+        | otherwise = randomR (1, n2) g
+      (s', g'') = if val <= n1 then execCom c1 (s, g') else execCom c2 (s, g')
+   in (s', g'')
+
 -- Helpers
 
 -- reproducible: same seed, same result
@@ -166,9 +177,6 @@ exampleProgram1 =
   ) `CSeq`
   CAssignNum (Loc 0) (ALoc (Loc 1))
 
--- (fst (execCom exampleProgram2 s0)) (Loc 1)
--- > 120
-
 
 -- FACTORIAL FUNCTION but keeping track of calculations in a list
 exampleProgram2 :: Com
@@ -183,38 +191,15 @@ exampleProgram2 =
   ) `CSeq`
   CAssignNum (Loc 0) (ALoc (Loc 1))
 
--- (snd (execCom exampleProgram2 s0)) (ListLoc 1)
--- > [5,20,60,120,120]
-
 
 -- RANDOM NUMBER GENERATOR
 exampleProgram3 :: Com
 exampleProgram3 = CUniform (Loc 0) (ANum 0) (ANum 1000)
 
--- generate 10 random numbers (by changing the seed each time):
--- map (\seed -> (fst (runSeed seed exampleProgram3)) (Loc 0)) [1..10]
--- > [501,63,809,29,715,600,195,862,683,942]
 
-
--- RANDOM NUMBER GENERATOR (list)
+-- SUM OF A RANDOMLY GENERATED LIST (uses list and for loop)
 exampleProgram4 :: Com
 exampleProgram4 =
-  CAssignList (ListLoc 0) (LEmpty) `CSeq`
-  CAssignNum (Loc 0) (ANum 10) `CSeq`
-  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
-    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
-    CUniform (Loc 1) (ANum 0) (ANum 1000) `CSeq`
-    CAssignList (ListLoc 0) (LAppend (LLoc (ListLoc 0)) (ALoc (Loc 1)))
-  )
-
--- generate a list of 10 random numbers (not changing the seed):
--- (snd (runSeed 1 exampleProgram4)) (ListLoc 0)
--- > [501,411,994,364,35,727,7,427,764,570]
-
-
--- SUM OF A RANDOMLY GENERATED LIST (uses for loop)
-exampleProgram5 :: Com
-exampleProgram5 =
   -- list generation
   CAssignList (ListLoc 0) (LEmpty) `CSeq`
   CAssignNum (Loc 0) (ANum 10) `CSeq`
@@ -229,5 +214,17 @@ exampleProgram5 =
     CAssignNum (Loc 0) (APlus (ALoc (Loc 0)) (ALoc (Loc 1)))
   )
 
--- (fst (runSeed 1 exampleProgram5)) (Loc 0)
--- > 31
+
+-- PROBABILISTIC BRANCH (with ... in ... do ... else ...)
+-- rolls "1 in 6" 10000 times and counts how many times it hits
+-- Loc 0 = rolls remaining, Loc 1 = hits
+exampleProgram5 :: Com
+exampleProgram5 =
+  CAssignNum (Loc 0) (ANum 10000) `CSeq`
+  CAssignNum (Loc 1) (ANum 0) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
+    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
+    CWith (ANum 1) (ANum 6)
+      (CAssignNum (Loc 1) (APlus (ALoc (Loc 1)) (ANum 1)))
+      CSkip
+  )

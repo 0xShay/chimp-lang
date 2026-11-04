@@ -33,7 +33,8 @@ n \in \text{Num} \qquad X \in \text{Loc} \qquad L \in \text{ListLoc}
 \text{Com} \ni c &::= \text{skip} \mid X := a \mid L := l \mid c; c \\
   &\quad\ \mid \text{if } b \text{ then } c \text{ else } c \mid \text{while } b \text{ do } c \\
   &\quad\ \mid X := \text{uniform}(a, a) \mid X := \text{choose}(l) \\
-  &\quad\ \mid \text{for } X \text{ in } l \text{ do } c
+  &\quad\ \mid \text{for } X \text{ in } l \text{ do } c \\
+  &\quad\ \mid \text{with } a_1 \text{ in } a_2 \text{ do } c \text{ else } c
 \end{aligned}
 ```
 
@@ -50,6 +51,7 @@ n \in \text{Num} \qquad X \in \text{Loc} \qquad L \in \text{ListLoc}
 | `l ++ [a]` | Append the value of `a` to the list. |
 | `X := uniform(a1, a2)` | Assign a random integer from `a1` to `a2` inclusive, each with equal probability. An empty range is an error. |
 | `X := choose(l)` | Assign a randomly selected element of `l`, each position with equal probability. An empty list is an error. |
+| `with a1 in a2 do c1 else c2` | Run `c1` with probability `a1/a2`, otherwise run `c2`. Both are evaluated first, and it is an error unless `a2 >= 1` and `0 <= a1 <= a2`. |
 | `for X in l do c` | Evaluate `l` once, then for each element in order assign it to `X` and run `c`. Changes `c` makes to the list do not affect the iteration, and `X` keeps the last element afterwards. |
 
 Probabilistic operations are commands, not expressions, so arithmetic expressions stay deterministic.
@@ -58,7 +60,7 @@ The formal small-step semantics are in the project report. The interpreter imple
 
 ## Running programs
 
-The abstract syntax constructors are `ANum`, `ALoc`, `APlus`, `ASub`, `AMult`, `ADiv`, `AListLength`, `AListElem`, `AListMean`, `AListMedian`, `AListMode` (arithmetic), `BTrue`, `BFalse`, `BEq`, `BLeq`, `BNot`, `BAnd`, `BOr` (boolean), `LEmpty`, `LLoc`, `LVal`, `LAppend` (lists), and `CSkip`, `CAssignNum`, `CAssignList`, `CSeq`, `CIf`, `CWhile`, `CUniform`, `CChoose`, `CFor` (commands). `CSeq` can be written infix: ``c1 `CSeq` c2``.
+The abstract syntax constructors are `ANum`, `ALoc`, `APlus`, `ASub`, `AMult`, `ADiv`, `AListLength`, `AListElem`, `AListMean`, `AListMedian`, `AListMode` (arithmetic), `BTrue`, `BFalse`, `BEq`, `BLeq`, `BNot`, `BAnd`, `BOr` (boolean), `LEmpty`, `LLoc`, `LVal`, `LAppend` (lists), and `CSkip`, `CAssignNum`, `CAssignList`, `CSeq`, `CIf`, `CWhile`, `CUniform`, `CChoose`, `CFor`, `CWith` (commands). `CSeq` can be written infix: ``c1 `CSeq` c2``.
 
 Two helpers run a command from the initial state `s0`:
 
@@ -69,12 +71,12 @@ A state is a pair of lookup functions: `fst st` reads number locations and `snd 
 
 ```haskell
 ghci> st = runSeed 10 exampleProgram4
-ghci> snd st (ListLoc 0)
-[942,533,979,879,140,143,940,149,6,249]
+ghci> (fst st (Loc 0), snd st (ListLoc 0))
+(4960,[942,533,979,879,140,143,940,149,6,249])
 
 ghci> st <- runIO exampleProgram4
-ghci> snd st (ListLoc 0)
-[577,608,368,199,739,54,956,953,536,741]
+ghci> (fst st (Loc 0), snd st (ListLoc 0))
+(6341,[819,557,704,835,683,838,415,621,4,865])
 ```
 
 Each `Loc`/`ListLoc` is wrapped around an integer, so `fst st (Loc 0)` reads the number location `0`.
@@ -86,8 +88,8 @@ Each `Loc`/`ListLoc` is wrapped around an integer, so `fst st (Loc 0)` reads the
 | `exampleProgram1` | Factorial of 5 (result in `Loc 0` and `Loc 1`). |
 | `exampleProgram2` | Factorial of 5, also recording each intermediate product in `ListLoc 1`. |
 | `exampleProgram3` | One random number in `0..1000` in `Loc 0`. |
-| `exampleProgram4` | A list of 10 random numbers in `0..1000` in `ListLoc 0`. |
-| `exampleProgram5` | Sums a list with a `for` loop (result `31` in `Loc 0`). |
+| `exampleProgram4` | Generates a list of 10 random numbers in `0..1000` in `ListLoc 0`, then sums it with a `for` loop into `Loc 0`. |
+| `exampleProgram5` | Probabilistic branch: a `with 1 in 6` event is rolled 10000 times, and the number of hits (about 1667) is in `Loc 1`. |
 
 ## Status
 
