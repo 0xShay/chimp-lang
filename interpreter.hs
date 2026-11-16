@@ -6,10 +6,10 @@ import System.Random (StdGen, mkStdGen, newStdGen, randomR)
 
 -- Syntax
 
-newtype Loc = Loc Integer
+newtype Loc = Loc String
   deriving (Eq, Show)
 
-newtype ListLoc = ListLoc Integer
+newtype ListLoc = ListLoc String
   deriving (Eq, Show)
 
 type Number = Integer
@@ -152,12 +152,12 @@ exampleBExp :: BExp
 exampleBExp =
   BEq
     (AMult (ANum 3) (ANum 6))
-    (ALoc (Loc 3))
+    (ALoc (Loc "x"))
 
 exampleCom :: Com
 exampleCom =
-  let x = Loc 0
-      y = Loc 1
+  let x = Loc "x"
+      y = Loc "y"
       (.<=.) = BLeq
       (.:=.) = CAssignNum
    in CIf
@@ -169,62 +169,62 @@ exampleCom =
 -- FACTORIAL FUNCTION
 exampleProgram1 :: Com
 exampleProgram1 =
-  CAssignNum (Loc 0) (ANum 5) `CSeq`
-  CAssignNum (Loc 1) (ANum 1) `CSeq`
-  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
-    CAssignNum (Loc 1) (AMult (ALoc (Loc 1)) (ALoc (Loc 0))) `CSeq`
-    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1))
+  CAssignNum (Loc "n") (ANum 5) `CSeq`
+  CAssignNum (Loc "acc") (ANum 1) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc "n")) (ANum 0))) (
+    CAssignNum (Loc "acc") (AMult (ALoc (Loc "acc")) (ALoc (Loc "n"))) `CSeq`
+    CAssignNum (Loc "n") (ASub (ALoc (Loc "n")) (ANum 1))
   ) `CSeq`
-  CAssignNum (Loc 0) (ALoc (Loc 1))
+  CAssignNum (Loc "n") (ALoc (Loc "acc"))
 
 
 -- FACTORIAL FUNCTION but keeping track of calculations in a list
 exampleProgram2 :: Com
 exampleProgram2 =
-  CAssignList (ListLoc 1) (LEmpty) `CSeq`
-  CAssignNum (Loc 0) (ANum 5) `CSeq`
-  CAssignNum (Loc 1) (ANum 1) `CSeq`
-  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
-    CAssignNum (Loc 1) (AMult (ALoc (Loc 1)) (ALoc (Loc 0))) `CSeq`
-    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
-    CAssignList (ListLoc 1) (LAppend (LLoc (ListLoc 1)) (ALoc (Loc 1)))
+  CAssignList (ListLoc "steps") (LEmpty) `CSeq`
+  CAssignNum (Loc "n") (ANum 5) `CSeq`
+  CAssignNum (Loc "acc") (ANum 1) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc "n")) (ANum 0))) (
+    CAssignNum (Loc "acc") (AMult (ALoc (Loc "acc")) (ALoc (Loc "n"))) `CSeq`
+    CAssignNum (Loc "n") (ASub (ALoc (Loc "n")) (ANum 1)) `CSeq`
+    CAssignList (ListLoc "steps") (LAppend (LLoc (ListLoc "steps")) (ALoc (Loc "acc")))
   ) `CSeq`
-  CAssignNum (Loc 0) (ALoc (Loc 1))
+  CAssignNum (Loc "n") (ALoc (Loc "acc"))
 
 
 -- RANDOM NUMBER GENERATOR
 exampleProgram3 :: Com
-exampleProgram3 = CUniform (Loc 0) (ANum 0) (ANum 1000)
+exampleProgram3 = CUniform (Loc "r") (ANum 0) (ANum 1000)
 
 
 -- SUM OF A RANDOMLY GENERATED LIST (uses list and for loop)
 exampleProgram4 :: Com
 exampleProgram4 =
   -- list generation
-  CAssignList (ListLoc 0) (LEmpty) `CSeq`
-  CAssignNum (Loc 0) (ANum 10) `CSeq`
-  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
-    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
-    CUniform (Loc 1) (ANum 0) (ANum 1000) `CSeq`
-    CAssignList (ListLoc 0) (LAppend (LLoc (ListLoc 0)) (ALoc (Loc 1)))
+  CAssignList (ListLoc "xs") (LEmpty) `CSeq`
+  CAssignNum (Loc "count") (ANum 10) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc "count")) (ANum 0))) (
+    CAssignNum (Loc "count") (ASub (ALoc (Loc "count")) (ANum 1)) `CSeq`
+    CUniform (Loc "r") (ANum 0) (ANum 1000) `CSeq`
+    CAssignList (ListLoc "xs") (LAppend (LLoc (ListLoc "xs")) (ALoc (Loc "r")))
   ) `CSeq`
   -- sum operation
-  CAssignNum (Loc 0) (ANum 0) `CSeq`
-  CFor (Loc 1) (LLoc (ListLoc 0)) (
-    CAssignNum (Loc 0) (APlus (ALoc (Loc 0)) (ALoc (Loc 1)))
+  CAssignNum (Loc "sum") (ANum 0) `CSeq`
+  CFor (Loc "x") (LLoc (ListLoc "xs")) (
+    CAssignNum (Loc "sum") (APlus (ALoc (Loc "sum")) (ALoc (Loc "x")))
   )
 
 
 -- PROBABILISTIC BRANCH (with ... in ... do ... else ...)
 -- rolls "1 in 6" 10000 times and counts how many times it hits
--- Loc 0 = rolls remaining, Loc 1 = hits
+-- "rolls" = rolls remaining, "hits" = hits
 exampleProgram5 :: Com
 exampleProgram5 =
-  CAssignNum (Loc 0) (ANum 10000) `CSeq`
-  CAssignNum (Loc 1) (ANum 0) `CSeq`
-  CWhile (BNot (BEq (ALoc (Loc 0)) (ANum 0))) (
-    CAssignNum (Loc 0) (ASub (ALoc (Loc 0)) (ANum 1)) `CSeq`
+  CAssignNum (Loc "rolls") (ANum 10000) `CSeq`
+  CAssignNum (Loc "hits") (ANum 0) `CSeq`
+  CWhile (BNot (BEq (ALoc (Loc "rolls")) (ANum 0))) (
+    CAssignNum (Loc "rolls") (ASub (ALoc (Loc "rolls")) (ANum 1)) `CSeq`
     CWith (ANum 1) (ANum 6)
-      (CAssignNum (Loc 1) (APlus (ALoc (Loc 1)) (ANum 1)))
+      (CAssignNum (Loc "hits") (APlus (ALoc (Loc "hits")) (ANum 1)))
       CSkip
   )

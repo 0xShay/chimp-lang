@@ -71,25 +71,25 @@ A state is a pair of lookup functions: `fst st` reads number locations and `snd 
 
 ```haskell
 ghci> st = runSeed 10 exampleProgram4
-ghci> (fst st (Loc 0), snd st (ListLoc 0))
+ghci> (fst st (Loc "sum"), snd st (ListLoc "xs"))
 (4960,[942,533,979,879,140,143,940,149,6,249])
 
 ghci> st <- runIO exampleProgram4
-ghci> (fst st (Loc 0), snd st (ListLoc 0))
+ghci> (fst st (Loc "sum"), snd st (ListLoc "xs"))
 (6341,[819,557,704,835,683,838,415,621,4,865])
 ```
 
-Each `Loc`/`ListLoc` is wrapped around an integer, so `fst st (Loc 0)` reads the number location `0`.
+Each `Loc`/`ListLoc` is wrapped around a string name, so `fst st (Loc "sum")` reads the number location `sum`.
 
 ## Example programs
 
 | Name | Description |
 |---|---|
-| `exampleProgram1` | Factorial of 5 (result in `Loc 0` and `Loc 1`). |
-| `exampleProgram2` | Factorial of 5, also recording each intermediate product in `ListLoc 1`. |
-| `exampleProgram3` | One random number in `0..1000` in `Loc 0`. |
-| `exampleProgram4` | Generates a list of 10 random numbers in `0..1000` in `ListLoc 0`, then sums it with a `for` loop into `Loc 0`. |
-| `exampleProgram5` | Probabilistic branch: a `with 1 in 6` event is rolled 10000 times, and the number of hits (about 1667) is in `Loc 1`. |
+| `exampleProgram1` | Factorial of 5 (result in `Loc "n"` and `Loc "acc"`). |
+| `exampleProgram2` | Factorial of 5, also recording each intermediate product in `ListLoc "steps"`. |
+| `exampleProgram3` | One random number in `0..1000` in `Loc "r"`. |
+| `exampleProgram4` | Generates a list of 10 random numbers in `0..1000` in `ListLoc "xs"`, then sums it with a `for` loop into `Loc "sum"`. |
+| `exampleProgram5` | Probabilistic branch: a `with 1 in 6` event is rolled 10000 times, and the number of hits (about 1667) is in `Loc "hits"`. |
 
 ## Status
 
