@@ -159,10 +159,10 @@ parseTerm ts = do
 
 sumLoop :: AExp -> [Token] -> Maybe (AExp, [Token])
 sumLoop lhs (TPlus : ts) = do
-  (rhs, rest) <- parseAtom ts
+  (rhs, rest) <- parseTerm ts
   sumLoop (APlus lhs rhs) rest
 sumLoop lhs (TMinus : ts) = do
-  (rhs, rest) <- parseAtom ts
+  (rhs, rest) <- parseTerm ts
   sumLoop (ASub lhs rhs) rest
 sumLoop lhs ts = Just (lhs, ts)
 
@@ -176,6 +176,8 @@ parseAExp ts = do
 parseBExp :: [Token] -> Maybe (BExp, [Token])
 parseBExp (TTrue : ts) = Just (BTrue, ts)
 parseBExp (TFalse : ts) = Just (BFalse, ts)
+
+parseBExp _ = Nothing
 
 -- Parsing LExp
 
@@ -240,6 +242,8 @@ parseStmt (TLParen : ts) = do
   (c, ts1) <- parseCom ts
   ts2      <- consume TRParen ts1
   Just (c, ts2)
+
+parseStmt _ = Nothing
 
 parseCom :: [Token] -> Maybe (Com, [Token])
 parseCom ts = do
