@@ -184,9 +184,9 @@ parseLExp = undefined
 
 -- Parsing Com
 
-parseCom :: [Token] -> Maybe (Com, [Token])
-parseCom (TSkip : ts) = Just (CSkip, ts)
-parseCom (TNumIdent x : TAssign : rest) = case rest of
+parseStmt :: [Token] -> Maybe (Com, [Token])
+parseStmt (TSkip : ts) = Just (CSkip, ts)
+parseStmt (TNumIdent x : TAssign : rest) = case rest of
   TUniform : TLParen : ts -> do
     (a1, ts1) <- parseAExp ts
     ts2       <- consume TComma ts1
@@ -201,45 +201,54 @@ parseCom (TNumIdent x : TAssign : rest) = case rest of
     (a, ts1) <- parseAExp ts
     Just (CAssignNum (Loc x) a, ts1)
 
-parseCom (TListIdent x : TAssign : rest) = case rest of
-  ts -> do
-    (l, ts1) <- parseLExp ts
-    Just (CAssignList (ListLoc x) l, ts1)
+parseStmt (TListIdent x : TAssign : ts) = do
+  (l, ts1) <- parseLExp ts
+  Just (CAssignList (ListLoc x) l, ts1)
 
-parseCom (TIf : rest) = case rest of
-  ts -> do
-    (cond, ts1) <- parseBExp ts
-    ts2         <- consume TThen ts1
-    (c1, ts3)   <- parseCom ts2
-    ts4         <- consume TElse ts3
-    (c2, ts5)   <- parseCom ts4
-    Just (CIf cond c1 c2, ts5)
+parseStmt (TIf : ts) = do
+  (cond, ts1) <- parseBExp ts
+  ts2         <- consume TThen ts1
+  (c1, ts3)   <- parseStmt ts2
+  ts4         <- consume TElse ts3
+  (c2, ts5)   <- parseStmt ts4
+  Just (CIf cond c1 c2, ts5)
 
-parseCom (TWhile : rest) = case rest of
-  ts -> do
-    (cond, ts1) <- parseBExp ts
-    ts2         <- consume TDo ts1
-    (c, ts3)    <- parseCom ts2
-    Just (CWhile cond c, ts3)
+parseStmt (TWhile : ts) = do
+  (cond, ts1) <- parseBExp ts
+  ts2         <- consume TDo ts1
+  (c, ts3)    <- parseStmt ts2
+  Just (CWhile cond c, ts3)
 
-parseCom (TFor : TNumIdent x : rest) = case rest of
-  ts -> do
-    ts1      <- consume TIn ts
-    (l, ts2) <- parseLExp ts1
-    ts3      <- consume TDo ts2
-    (c, ts4) <- parseCom ts3
-    Just (CFor (Loc x) l c, ts4)
+parseStmt (TFor : TNumIdent x : ts) = do
+  ts1      <- consume TIn ts
+  (l, ts2) <- parseLExp ts1
+  ts3      <- consume TDo ts2
+  (c, ts4) <- parseStmt ts3
+  Just (CFor (Loc x) l c, ts4)
 
-parseCom (TWith : rest) = case rest of
-  ts -> do
-    (a1, ts1) <- parseAExp ts
-    ts2       <- consume TIn ts1
-    (a2, ts3) <- parseAExp ts2
-    ts4       <- consume TDo ts3
-    (c1, ts5) <- parseCom ts4
-    ts6       <- consume TElse ts5
-    (c2, ts7) <- parseCom ts6
-    Just (CWith a1 a2 c1 c2, ts7)
+parseStmt (TWith : ts) = do
+  (a1, ts1) <- parseAExp ts
+  ts2       <- consume TIn ts1
+  (a2, ts3) <- parseAExp ts2
+  ts4       <- consume TDo ts3
+  (c1, ts5) <- parseStmt ts4
+  ts6       <- consume TElse ts5
+  (c2, ts7) <- parseStmt ts6
+  Just (CWith a1 a2 c1 c2, ts7)
+
+parseStmt (TLParen : ts) = do
+  (c, ts1) <- parseCom ts
+  ts2      <- consume TRParen ts1
+  Just (c, ts2)
+
+parseCom :: [Token] -> Maybe (Com, [Token])
+parseCom ts = do
+  (c1, rest) <- parseStmt ts
+  case rest of
+    TSeq : ts' -> do
+      (c2, rest') <- parseCom ts'
+      Just (CSeq c1 c2, rest')
+    _ -> Just (c1, rest)
 
 -- Parsing a program
 
