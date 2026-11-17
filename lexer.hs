@@ -10,6 +10,8 @@ data Token
   | TUniform | TChoose
   deriving (Show, Eq)
 
+-- Lexer
+
 keywordMap :: String -> Maybe Token
 keywordMap "length"  = Just TLength
 keywordMap "mean"    = Just TMean
@@ -63,3 +65,185 @@ lexer s@(c:cs)
                     then (TListIdent w :) <$> lexer rest
                     else (TNumIdent w :) <$> lexer rest
   | otherwise = Left ("unexpected " ++ show c)
+
+-- Syntax
+
+newtype Loc = Loc String
+  deriving (Eq, Show)
+
+newtype ListLoc = ListLoc String
+  deriving (Eq, Show)
+
+type Number = Integer
+type ListVal = [Number]
+
+data AExp
+  = ANum Number | ALoc Loc | APlus AExp AExp | ASub AExp AExp | AMult AExp AExp | ADiv AExp AExp
+  | AListLength LExp | AListElem LExp AExp | AListMean LExp | AListMedian LExp | AListMode LExp
+  deriving (Eq, Show)
+
+data BExp = BTrue | BFalse | BEq AExp AExp | BLeq AExp AExp | BNot BExp | BAnd BExp BExp | BOr BExp BExp
+  deriving (Eq, Show)
+
+data LExp = LEmpty | LLoc ListLoc | LVal ListVal | LAppend LExp AExp
+  deriving (Eq, Show)
+
+data Com
+  = CSkip | CAssignNum Loc AExp | CAssignList ListLoc LExp | CSeq Com Com
+  | CIf BExp Com Com | CWhile BExp Com
+  | CUniform Loc AExp AExp | CChoose Loc LExp
+  | CFor Loc LExp Com | CWith AExp AExp Com Com
+  deriving (Eq, Show)
+
+infixr 1 `CSeq`
+
+-- data Token
+--   = TInt Integer | TNumIdent String | TPlus | TMinus | TMul | TDiv
+--   | TListIdent String | TLength | TLSqParen | TRSqParen | TMean | TMedian | TMode | TLParen | TRParen
+--   | TTrue | TFalse | TEq | TLeq | TNot | TAnd | TOr
+--   | TComma | TAppend
+--   | TSkip | TAssign | TSeq
+--   | TIf | TThen | TElse | TWhile | TDo | TFor | TIn | TWith
+--   | TUniform | TChoose
+--   deriving (Show, Eq)
+
+-- Parser
+
+consume :: Token -> [Token] -> Maybe [Token]
+consume t (t' : ts) | t == t' = Just ts
+consume _ _ = Nothing
+
+-- Parsing AExp
+
+listFn :: (LExp -> AExp) -> [Token] -> Maybe (AExp, [Token])
+listFn con ts = do
+  ts1      <- consume TLParen ts
+  (l, ts2) <- parseLExp ts1
+  ts3      <- consume TRParen ts2
+  Just (con l, ts3)
+
+parseAtom :: [Token] -> Maybe (AExp, [Token])
+parseAtom (TInt n : ts) = Just (ANum n, ts)
+parseAtom (TNumIdent x : ts) = Just (ALoc (Loc x), ts)
+
+parseAtom (TLParen : ts) = do
+  (a, ts1) <- parseAExp ts
+  ts2 <- consume TRParen ts1
+  Just (a, ts2)
+
+parseAtom (TLength : ts) = listFn AListLength ts
+parseAtom (TMean   : ts) = listFn AListMean ts
+parseAtom (TMedian : ts) = listFn AListMedian ts
+parseAtom (TMode   : ts) = listFn AListMode ts
+
+parseAtom ts = do
+  (l, ts1)  <- parseLExp ts
+  ts2       <- consume TLSqParen ts1
+  (ix, ts3) <- parseAExp ts2
+  ts4       <- consume TRSqParen ts3
+  Just (AListElem l ix, ts4)
+
+termLoop :: AExp -> [Token] -> Maybe (AExp, [Token])
+termLoop lhs (TMul : ts) = do
+  (rhs, rest) <- parseAtom ts
+  termLoop (AMult lhs rhs) rest
+termLoop lhs (TDiv : ts) = do
+  (rhs, rest) <- parseAtom ts
+  termLoop (ADiv lhs rhs) rest
+termLoop lhs ts = Just (lhs, ts)
+
+parseTerm :: [Token] -> Maybe (AExp, [Token])
+parseTerm ts = do
+  (lhs, rest) <- parseAtom ts
+  termLoop lhs rest
+
+sumLoop :: AExp -> [Token] -> Maybe (AExp, [Token])
+sumLoop lhs (TPlus : ts) = do
+  (rhs, rest) <- parseAtom ts
+  sumLoop (APlus lhs rhs) rest
+sumLoop lhs (TMinus : ts) = do
+  (rhs, rest) <- parseAtom ts
+  sumLoop (ASub lhs rhs) rest
+sumLoop lhs ts = Just (lhs, ts)
+
+parseAExp :: [Token] -> Maybe (AExp, [Token])
+parseAExp ts = do
+  (lhs, rest) <- parseTerm ts
+  sumLoop lhs rest
+
+-- Parsing BExp
+
+parseBExp :: [Token] -> Maybe (BExp, [Token])
+parseBExp (TTrue : ts) = Just (BTrue, ts)
+parseBExp (TFalse : ts) = Just (BFalse, ts)
+
+-- Parsing LExp
+
+parseLExp :: [Token] -> Maybe (LExp, [Token])
+parseLExp = undefined
+
+-- Parsing Com
+
+parseCom :: [Token] -> Maybe (Com, [Token])
+parseCom (TSkip : ts) = Just (CSkip, ts)
+parseCom (TNumIdent x : TAssign : rest) = case rest of
+  TUniform : TLParen : ts -> do
+    (a1, ts1) <- parseAExp ts
+    ts2       <- consume TComma ts1
+    (a2, ts3) <- parseAExp ts2
+    ts4       <- consume TRParen ts3
+    Just (CUniform (Loc x) a1 a2, ts4)
+  TChoose : TLParen : ts -> do
+    (l, ts1) <- parseLExp ts
+    ts2      <- consume TRParen ts1
+    Just (CChoose (Loc x) l, ts2)
+  ts -> do
+    (a, ts1) <- parseAExp ts
+    Just (CAssignNum (Loc x) a, ts1)
+
+parseCom (TListIdent x : TAssign : rest) = case rest of
+  ts -> do
+    (l, ts1) <- parseLExp ts
+    Just (CAssignList (ListLoc x) l, ts1)
+
+parseCom (TIf : rest) = case rest of
+  ts -> do
+    (cond, ts1) <- parseBExp ts
+    ts2         <- consume TThen ts1
+    (c1, ts3)   <- parseCom ts2
+    ts4         <- consume TElse ts3
+    (c2, ts5)   <- parseCom ts4
+    Just (CIf cond c1 c2, ts5)
+
+parseCom (TWhile : rest) = case rest of
+  ts -> do
+    (cond, ts1) <- parseBExp ts
+    ts2         <- consume TDo ts1
+    (c, ts3)    <- parseCom ts2
+    Just (CWhile cond c, ts3)
+
+parseCom (TFor : TNumIdent x : rest) = case rest of
+  ts -> do
+    ts1      <- consume TIn ts
+    (l, ts2) <- parseLExp ts1
+    ts3      <- consume TDo ts2
+    (c, ts4) <- parseCom ts3
+    Just (CFor (Loc x) l c, ts4)
+
+parseCom (TWith : rest) = case rest of
+  ts -> do
+    (a1, ts1) <- parseAExp ts
+    ts2       <- consume TIn ts1
+    (a2, ts3) <- parseAExp ts2
+    ts4       <- consume TDo ts3
+    (c1, ts5) <- parseCom ts4
+    ts6       <- consume TElse ts5
+    (c2, ts7) <- parseCom ts6
+    Just (CWith a1 a2 c1 c2, ts7)
+
+-- Parsing a program
+
+parse :: [Token] -> Maybe Com
+parse ts = case parseCom ts of
+  Just (c, []) -> Just c
+  _ -> Nothing
