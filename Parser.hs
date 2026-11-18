@@ -1,113 +1,7 @@
-import Data.Char (isSpace, isDigit, isAlpha, isAlphaNum, isAsciiUpper)
+module Parser (parse, parseProgram) where
 
-data Token
-  = TInt Integer | TNumIdent String | TPlus | TMinus | TMul | TDiv
-  | TListIdent String | TLength | TLSqParen | TRSqParen | TMean | TMedian | TMode | TLParen | TRParen
-  | TTrue | TFalse | TEq | TLeq | TNot | TAnd | TOr
-  | TComma | TAppend
-  | TSkip | TAssign | TSeq
-  | TIf | TThen | TElse | TWhile | TDo | TFor | TIn | TWith
-  | TUniform | TChoose
-  deriving (Show, Eq)
-
--- Lexer
-
-keywordMap :: String -> Maybe Token
-keywordMap "length"  = Just TLength
-keywordMap "mean"    = Just TMean
-keywordMap "median"  = Just TMedian
-keywordMap "mode"    = Just TMode
-keywordMap "true"    = Just TTrue
-keywordMap "false"   = Just TFalse
-keywordMap "and"     = Just TAnd
-keywordMap "or"      = Just TOr
-keywordMap "skip"    = Just TSkip
-keywordMap "if"      = Just TIf
-keywordMap "then"    = Just TThen
-keywordMap "else"    = Just TElse
-keywordMap "while"   = Just TWhile
-keywordMap "do"      = Just TDo
-keywordMap "for"     = Just TFor
-keywordMap "in"      = Just TIn
-keywordMap "with"    = Just TWith
-keywordMap "uniform" = Just TUniform
-keywordMap "choose"  = Just TChoose
-keywordMap _ = Nothing
-
-lexer :: String -> Either String [Token]
-lexer [] = Right []
-lexer ('+':'+':cs) = (TAppend :) <$> lexer cs -- placed above '+' for maximal munch
-lexer ('/':'/':cs) = (TDiv :) <$> lexer cs
-lexer (':':'=':cs) = (TAssign :) <$> lexer cs
-lexer ('<':'=':cs) = (TLeq :) <$> lexer cs
-lexer ('+':cs)     = (TPlus :) <$> lexer cs
-lexer ('-':cs)     = (TMinus :) <$> lexer cs
-lexer ('*':cs)     = (TMul :) <$> lexer cs
-lexer ('[':cs)     = (TLSqParen :) <$> lexer cs
-lexer (']':cs)     = (TRSqParen :) <$> lexer cs
-lexer ('(':cs)     = (TLParen :) <$> lexer cs
-lexer (')':cs)     = (TRParen :) <$> lexer cs
-lexer (',':cs)     = (TComma :) <$> lexer cs
-lexer ('=':cs)     = (TEq :) <$> lexer cs
-lexer ('!':cs)     = (TNot :) <$> lexer cs
-lexer (';':cs)     = (TSeq :) <$> lexer cs
-lexer s@(c:cs)
-  | isSpace c = lexer cs
-  | isDigit c = let (d, rest) = span isAlphaNum s
-                in case (all isDigit d) of
-                  True -> (TInt (read d) :) <$> lexer rest
-                  False -> Left ("invalid number '" ++ d ++ "'")
-  | isAlpha c = let (w, rest) = span isAlphaNum s
-                in case keywordMap w of
-                  Just token -> (token :) <$> lexer rest
-                  Nothing ->
-                    if isAsciiUpper c
-                    then (TListIdent w :) <$> lexer rest
-                    else (TNumIdent w :) <$> lexer rest
-  | otherwise = Left ("unexpected " ++ show c)
-
--- Syntax
-
-newtype Loc = Loc String
-  deriving (Eq, Show)
-
-newtype ListLoc = ListLoc String
-  deriving (Eq, Show)
-
-type Number = Integer
-type ListVal = [Number]
-
-data AExp
-  = ANum Number | ALoc Loc | APlus AExp AExp | ASub AExp AExp | AMult AExp AExp | ADiv AExp AExp
-  | AListLength LExp | AListElem LExp AExp | AListMean LExp | AListMedian LExp | AListMode LExp
-  deriving (Eq, Show)
-
-data BExp = BTrue | BFalse | BEq AExp AExp | BLeq AExp AExp | BNot BExp | BAnd BExp BExp | BOr BExp BExp
-  deriving (Eq, Show)
-
-data LExp = LEmpty | LLoc ListLoc | LVal ListVal | LAppend LExp AExp
-  deriving (Eq, Show)
-
-data Com
-  = CSkip | CAssignNum Loc AExp | CAssignList ListLoc LExp | CSeq Com Com
-  | CIf BExp Com Com | CWhile BExp Com
-  | CUniform Loc AExp AExp | CChoose Loc LExp
-  | CFor Loc LExp Com | CWith AExp AExp Com Com
-  deriving (Eq, Show)
-
-infixr 1 `CSeq`
-
--- data Token
---   = TInt Integer | TNumIdent String | TPlus | TMinus | TMul | TDiv
---   | TListIdent String | TLength | TLSqParen | TRSqParen | TMean | TMedian | TMode | TLParen | TRParen
---   | TTrue | TFalse | TEq | TLeq | TNot | TAnd | TOr
---   | TComma | TAppend
---   | TSkip | TAssign | TSeq
---   | TIf | TThen | TElse | TWhile | TDo | TFor | TIn | TWith
---   | TUniform | TChoose
---   deriving (Show, Eq)
-
--- Parser
+import Lexer
+import Syntax
 
 consume :: Token -> [Token] -> Maybe [Token]
 consume t (t' : ts) | t == t' = Just ts
@@ -337,3 +231,9 @@ parse :: [Token] -> Maybe Com
 parse ts = case parseCom ts of
   Just (c, []) -> Just c
   _ -> Nothing
+
+-- Lex and parse source text
+parseProgram :: String -> Either String Com
+parseProgram s = do
+  ts <- lexer s
+  maybe (Left "parse error") Right (parse ts)

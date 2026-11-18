@@ -2,7 +2,16 @@
 
 **chIMP** (**ch**ance **IMP**) extends the IMP language from the module with randomness. It adds probabilistic commands for sampling values, and a list data structure with deterministic statistics operations (length, indexing, mean, median and mode). The motivation is writing programs such as Monte Carlo simulations.
 
-The interpreter is written in Haskell and lives in `interpreter.hs`. Programs are currently written directly as abstract syntax (Haskell values); there is no parser yet.
+The interpreter is written in Haskell and is split into four modules:
+
+| File | Module | Contents |
+|---|---|---|
+| `Syntax.hs` | `Syntax` | Abstract syntax types (`AExp`, `BExp`, `LExp`, `Com`, `Loc`, `ListLoc`). |
+| `Lexer.hs` | `Lexer` | `Token` type and `lexer :: String -> Either String [Token]`. |
+| `Parser.hs` | `Parser` | `parse :: [Token] -> Maybe Com` and `parseProgram :: String -> Either String Com`. |
+| `Interpreter.hs` | `Interpreter` | Semantics, `runSeed`, `runIO` and the example programs. |
+
+Programs can be written as plain-text source and parsed with `parseProgram`, or written directly as abstract syntax (Haskell values).
 
 ## Setup
 
@@ -12,10 +21,11 @@ You need GHC and the `random` package:
 cabal install --lib random
 ```
 
-Then load the interpreter in GHCi:
+Then load the interpreter and the parser in GHCi:
 
 ```
-ghci interpreter.hs
+ghci Interpreter.hs Parser.hs
+ghci> :m + *Interpreter *Parser
 ```
 
 ## Language Design
@@ -81,6 +91,18 @@ ghci> (fst st (Loc "sum"), snd st (ListLoc "xs"))
 
 Each `Loc`/`ListLoc` is wrapped around a string name, so `fst st (Loc "sum")` reads the number location `sum`.
 
+To run plain-text source, parse it first:
+
+```haskell
+ghci> Right p = parseProgram "rolls := 10000; hits := 0; while !rolls = 0 do (rolls := rolls - 1; with 1 in 6 do hits := hits + 1 else skip)"
+ghci> p == exampleProgram5
+True
+ghci> fst (runSeed 1 p) (Loc "hits")
+1666
+```
+
+A number location starts with a lower-case letter and a list location starts with an upper-case letter. The body of `if`, `while`, `for` and `with` is a single command; put a sequence in parentheses, for example `while b do (c1; c2)`.
+
 ## Example programs
 
 | Name | Description |
@@ -93,4 +115,4 @@ Each `Loc`/`ListLoc` is wrapped around a string name, so `fst st (Loc "sum")` re
 
 ## Status
 
-Still to do: a parser for plain-text source, more example programs (addition, half, Fibonacci, a coin flip) and a Monte Carlo investment simulation.
+Still to do: more example programs (addition, half, Fibonacci, a coin flip) and a Monte Carlo investment simulation.
