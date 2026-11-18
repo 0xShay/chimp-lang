@@ -87,6 +87,22 @@ n \in \text{Num} \qquad X \in \text{Loc} \qquad L \in \text{ListLoc}
 
 Probabilistic operations are commands, not expressions, so arithmetic expressions stay deterministic.
 
+### Concrete syntax
+
+Source programs use ASCII symbols for the operators: `*` for ×, `<=` for ≤, `!` for ¬, `and` for ∧ and `or` for ∨. The table gives the precedence, from the lowest to the highest:
+
+| Level | Source syntax | Notes |
+|---|---|---|
+| Sequence | `c; c` | Right-associative, the same as ``infixr 1 `CSeq` `` |
+| Command | `skip`, `x := a`, `L := l`, `if b then c else c`, `while b do c`, `for x in l do c`, `with a in a do c else c`, `x := uniform(a, a)`, `x := choose(l)` | Each body is one command. Put a sequence in parentheses: `while b do (c1; c2)` |
+| Boolean | `b or b`, then `b and b`, then `!b` | `!` binds more tightly than `and`, so `!b1 and b2` is `(!b1) and b2` |
+| Comparison | `a = a`, `a <= a` | Not associative |
+| Arithmetic | `a + a`, `a - a`, then `a * a`, `a // a` | Left-associative |
+| List | `l ++ [a]` | Left-associative |
+| Atom | `n`, `x`, `(a)`, `length(l)`, `mean(l)`, `median(l)`, `mode(l)`, `l[a]`, `true`, `false`, `(b)`, `[]`, `L`, `[n, ..., n]` | A list literal contains only numbers. Use `l ++ [a]` to add the value of an expression |
+
+A number location starts with a lower-case letter (`x`) and a list location starts with an upper-case letter (`Xs`). Keywords such as `length` and `while` cannot be location names. Number literals cannot be negative: write `0 - 5` for −5.
+
 The formal small-step semantics are in the project report. The interpreter implements the big-step result of those rules. `evalAExp`, `evalBExp` and `evalLExp` return the final value of an expression, and `execCom` returns the final state. The rule names (`DIV`, `MEAN`, `IDX`, `UNIFORM`, `CHOOSE`, and so on) appear as comments next to the matching equations. Where the semantics gives a distribution over outcomes, `execCom` samples one outcome using a `StdGen` that is passed through execution.
 
 ## Running programs
@@ -122,7 +138,7 @@ ghci> fst (runSeed 1 p) (Loc "hits")
 1666
 ```
 
-A number location starts with a lower-case letter and a list location starts with an upper-case letter. The body of `if`, `while`, `for` and `with` is a single command; put a sequence in parentheses, for example `while b do (c1; c2)`.
+See [Concrete syntax](#concrete-syntax) for the rules of the source text.
 
 ## Example programs
 
