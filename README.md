@@ -28,6 +28,27 @@ ghci Interpreter.hs Parser.hs
 ghci> :m + *Interpreter *Parser
 ```
 
+### REPL
+
+`Main.hs` is an interactive REPL. It lexes, parses and runs each line, then shows the variables that the line assigned. The variables stay between lines. Build and start it:
+
+```
+ghc -package haskeline -outputdir build -o chimp Main.hs
+./chimp
+```
+
+```
+chimp> x := 5
+x = 5
+chimp> y := x + 1; Xs := [1,2] ++ [y]
+y = 6
+Xs = [1,2,6]
+chimp> z := 1 // 0
+runtime error: divide by zero
+```
+
+If a line gives an error, the variables do not change. Press Ctrl-C to stop a program that does not end. Type `:help` for the REPL commands, for example `:state`, `:reset`, `:seed <n>`, `:ast <prog>` and `:load <file>`.
+
 ## Language Design
 
 ```math

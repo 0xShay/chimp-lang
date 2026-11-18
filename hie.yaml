@@ -1,0 +1,7 @@
+# Tells the Haskell Language Server (VS Code) which GHC flags to use.
+# These are the same flags as the build command in the README.
+cradle:
+  direct:
+    arguments:
+      - "-package"
+      - "haskeline"
