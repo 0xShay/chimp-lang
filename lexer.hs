@@ -229,8 +229,37 @@ parseBExp ts = do
 
 -- Parsing LExp
 
+-- parses [], L, [n,...,n]
+parseLAtom :: [Token] -> Maybe (LExp, [Token])
+parseLAtom (TLSqParen : TRSqParen : ts) = Just (LEmpty, ts)
+parseLAtom (TLSqParen : ts) = do
+  (ns, ts1) <- parseNums ts
+  Just (LVal ns, ts1)
+parseLAtom (TListIdent x : ts) = Just (LLoc (ListLoc x), ts)
+parseLAtom _ = Nothing
+
+-- parses n,n,...,n]
+parseNums :: [Token] -> Maybe ([Number], [Token])
+parseNums (TInt n : TComma : ts) = do
+  (ns, ts1) <- parseNums ts
+  Just (n:ns, ts1)
+parseNums (TInt n : TRSqParen : ts) = Just ([n], ts)
+parseNums _ = Nothing
+
+-- parse each ++ [a]
+appendLoop :: LExp -> [Token] -> Maybe (LExp, [Token])
+appendLoop lhs (TAppend : ts) = do
+  ts1      <- consume TLSqParen ts
+  (a, ts2) <- parseAExp ts1
+  ts3      <- consume TRSqParen ts2
+  appendLoop (LAppend lhs a) ts3
+appendLoop lhs ts = Just (lhs, ts)
+
+-- the full list expression
 parseLExp :: [Token] -> Maybe (LExp, [Token])
-parseLExp _ = Nothing
+parseLExp ts = do
+  (lhs, rest) <- parseLAtom ts
+  appendLoop lhs rest
 
 -- Parsing Com
 
