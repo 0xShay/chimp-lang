@@ -173,16 +173,64 @@ parseAExp ts = do
 
 -- Parsing BExp
 
-parseBExp :: [Token] -> Maybe (BExp, [Token])
-parseBExp (TTrue : ts) = Just (BTrue, ts)
-parseBExp (TFalse : ts) = Just (BFalse, ts)
+parseParenB :: [Token] -> Maybe (BExp, [Token])
+parseParenB (TLParen : ts) = do
+  (b, ts1) <- parseBExp ts
+  ts2 <- consume TRParen ts1
+  Just (b, ts2)
+parseParenB _ = Nothing
 
-parseBExp _ = Nothing
+parseBAtom :: [Token] -> Maybe (BExp, [Token])
+parseBAtom (TTrue  : ts) = Just (BTrue, ts)
+parseBAtom (TFalse : ts) = Just (BFalse, ts)
+parseBAtom ts = case parseCmp ts of
+  Just r -> Just r
+  Nothing -> parseParenB ts
+
+parseCmp :: [Token] -> Maybe (BExp, [Token])
+parseCmp ts = do
+  (lhs, ts1) <- parseAExp ts
+  case ts1 of
+    TEq : ts2 -> do
+      (rhs, ts3) <- parseAExp ts2
+      Just (BEq lhs rhs, ts3)
+    TLeq : ts2 -> do
+      (rhs, ts3) <- parseAExp ts2
+      Just (BLeq lhs rhs, ts3)
+    _ -> Nothing
+
+parseNot :: [Token] -> Maybe (BExp, [Token])
+parseNot (TNot : ts) = do
+  (b, ts1) <- parseNot ts
+  Just (BNot b, ts1)
+parseNot ts = parseBAtom ts
+
+andLoop :: BExp -> [Token] -> Maybe (BExp, [Token])
+andLoop lhs (TAnd : ts) = do
+  (rhs, rest) <- parseNot ts
+  andLoop (BAnd lhs rhs) rest
+andLoop lhs ts = Just (lhs, ts)
+
+parseAnd :: [Token] -> Maybe (BExp, [Token])
+parseAnd ts = do
+  (lhs, rest) <- parseNot ts
+  andLoop lhs rest
+
+orLoop :: BExp -> [Token] -> Maybe (BExp, [Token])
+orLoop lhs (TOr : ts) = do
+  (rhs, rest) <- parseAnd ts
+  orLoop (BOr lhs rhs) rest
+orLoop lhs ts = Just (lhs, ts)
+
+parseBExp :: [Token] -> Maybe (BExp, [Token])
+parseBExp ts = do
+  (lhs, rest) <- parseAnd ts
+  orLoop lhs rest
 
 -- Parsing LExp
 
 parseLExp :: [Token] -> Maybe (LExp, [Token])
-parseLExp = undefined
+parseLExp _ = Nothing
 
 -- Parsing Com
 
