@@ -8,7 +8,7 @@ The interpreter is written in Haskell and is split into four modules:
 |---|---|---|
 | `Syntax.hs` | `Syntax` | Abstract syntax types (`AExp`, `BExp`, `LExp`, `Com`, `Loc`, `ListLoc`). |
 | `Lexer.hs` | `Lexer` | `Token` type and `lexer :: String -> Either String [Token]`. |
-| `Parser.hs` | `Parser` | `parse :: [Token] -> Maybe Com` and `parseProgram :: String -> Either String Com`. |
+| `Parser.hs` | `Parser` | `parse :: [Token] -> Either String Com` and `parseProgram :: String -> Either String Com`. Both return an error message on failure. |
 | `Interpreter.hs` | `Interpreter` | Semantics, `runSeed`, `runIO` and the example programs. |
 
 Programs can be written as plain-text source and parsed with `parseProgram`, or written directly as abstract syntax (Haskell values).
