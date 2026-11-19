@@ -150,6 +150,26 @@ See [Concrete syntax](#concrete-syntax) for the rules of the source text.
 | `exampleProgram4` | Generates a list of 10 random numbers in `0..1000` in `ListLoc "xs"`, then sums it with a `for` loop into `Loc "sum"`. |
 | `exampleProgram5` | Probabilistic branch: a `with 1 in 6` event is rolled 10000 times, and the number of hits (about 1667) is in `Loc "hits"`. |
 
-## Status
+### Source files
 
-Still to do: more example programs (addition, half, Fibonacci, a coin flip) and a Monte Carlo investment simulation.
+The `examples/` directory contains programs in the concrete syntax. Each program puts its main result in `result`. The simulator is different: it puts its statistics in `resultsMean`, `resultsMedian` and `resultsMode`.
+
+| File | Description | Result |
+|---|---|---|
+| `add.chimp` | Adds `m = 20` and `n = 40`. | `result = 60` |
+| `div.chimp` | Divides `n = 21` by 2 with integer division. | `result = 10` |
+| `factorial.chimp` | Calculates the factorial of `n = 5` with a `while` loop. | `result = 120` |
+| `fibonacci.chimp` | Calculates the Fibonacci number at position `n = 8`. Position 0 is 0 and position 1 is 1. | `result = 21` |
+| `portfolio_growth_simulator.chimp` | Monte Carlo simulation of an investment of 10000 for 30 years. Each year, the program samples a growth rate from −10% to 20% with `uniform`. The program does 500 trials and keeps each final balance in `Results`. | `resultsMean`, `resultsMedian` and `resultsMode` of `Results`. The values change with the seed. |
+
+To run a file, use `:load` in the REPL. Set a seed first if you want the same result each time:
+
+```
+chimp> :seed 1
+chimp> :load examples/factorial.chimp
+n = 5
+result = 120
+ctr = 0
+```
+
+With seed 1, the simulator gives `resultsMean = 42879` and `resultsMedian = 37145`.

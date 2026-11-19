@@ -1,0 +1,28 @@
+initial := 10000;
+years := 30;
+trials := 500;
+loPerc := 0-10; hiPerc := 20;
+
+Results := [];
+trialsRemaining := trials;
+
+while (1 <= trialsRemaining) do (
+  
+  balance := initial;
+  yearsRemaining := years;
+  
+  while (1 <= yearsRemaining) do (
+    ratePerc := uniform(loPerc, hiPerc);
+    balance := (balance * (100 + ratePerc)) // 100;
+    yearsRemaining := yearsRemaining - 1
+  );
+
+  Results := Results ++ [balance];
+  
+  trialsRemaining := trialsRemaining - 1
+
+);
+
+resultsMean := mean(Results);
+resultsMedian := median(Results);
+resultsMode := mode(Results)

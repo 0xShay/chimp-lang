@@ -1,0 +1,14 @@
+n := 8;
+
+a := 0;
+b := 1;
+
+ctr := n;
+
+while (2 <= ctr) do (
+  c := a + b;
+  a := b; b := c;
+  ctr := ctr - 1
+);
+
+if (n <= 1) then result := n else result := c
